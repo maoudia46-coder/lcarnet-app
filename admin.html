@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>إدارة حضانتي</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--p:#1F2A56;--p2:#EAF2FF;--line:#E6E3F0;--mut:#6B6880;--ok:#11905A;--bad:#D63B4B}
+*{box-sizing:border-box}body{margin:0;background:#F7F6FB;font-family:'Readex Pro',system-ui,sans-serif;color:#1D1B2C}
+.wrap{max-width:900px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+input,select{font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+button,a.b{font:inherit;border:0;border-radius:10px;padding:7px 10px;background:var(--p2);color:var(--p);font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;font-size:14px;margin:2px}
+button.pr{background:var(--p);color:#fff;padding:11px 14px}
+a.wa{background:#1FAF55;color:#fff}
+.mut{color:var(--mut);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stats div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.stats b{display:block;font-size:22px}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--p2);color:var(--p)}.pill.ok{background:#E3F6EC;color:var(--ok)}.pill.bad{background:#FDE8EA;color:var(--bad)}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB='https://bkpjgxsbkveyxeacktev.supabase.co';
+const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJrcGpneHNia3ZleXhlYWNrdGV2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM4MTM5MTIsImV4cCI6MjEwOTM4OTkxMn0.0DeKYxtpUp8BaInXpJ5GrGEcTMjHBYXz1SgvZThrvRc';
+const sb=supabase.createClient(SB,KEY,{auth:{persistSession:true,storageKey:'hk-admin'}});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const d=s=>s?new Date(s).toLocaleDateString('fr-FR'):'';
+const intl=p=>{p=String(p||'').replace(/\D/g,'');if(p.startsWith('0'))p='213'+p.slice(1);return p};
+const wa=(p,t)=>'https://wa.me/'+intl(p)+'?text='+encodeURIComponent(t);
+const APP='https://hadanati.vercel.app';
+const MSG={
+ j1:n=>`السلام عليكم ${n||''} 👋 معاك فريق حضانتي. شفنا بلي سجلتو البارح — إذا تحبو نعاونوكم تزيدو الأطفال وتطبعو بطاقات QR، جاوبونا هنا. ${APP}`,
+ j3:n=>`السلام عليكم ${n||''}، باقي يوم برك في التجربة المجانية تاع حضانتي. الاشتراك 11 900 دج للعام كامل (أو 19 900 دج لعامين). كل المعلومات اللي دخلتوها تبقى محفوظة. تحبو نفعلولكم؟`,
+ end:n=>`السلام عليكم ${n||''}، التجربة تاع حضانتي كملت. المعلومات تاعكم راهي محفوظة 30 يوم. باش تكملو: 11 900 دج للعام. نفعلولكم اليوم؟`
+};
+let ROWS=[],F='all';
+async function start(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){document.getElementById('app').innerHTML=`<div class="card" style="max-width:380px;margin:60px auto"><h3>إدارة حضانتي</h3><p class="mut">ادخل بحساب الإدارة ADM.</p><input id="em" type="email" placeholder="Email" dir="ltr"><input id="pw" type="password" placeholder="Mot de passe" dir="ltr" style="margin-top:8px"><div id="er" class="mut" style="color:var(--bad)"></div><button class="pr" style="width:100%;margin-top:10px" id="go">دخول</button></div>`;
+    document.getElementById('go').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:document.getElementById('em').value.trim(),password:document.getElementById('pw').value});if(error)document.getElementById('er').textContent=error.message;else start()};return}
+  const {data,error}=await sb.rpc('creche_admin_list');
+  if(error||data===null){document.getElementById('app').innerHTML=`<div class="card">هذا الحساب ماشي إدارة. <button onclick="sb.auth.signOut().then(start)">خروج</button></div>`;return}
+  ROWS=data;draw();
+}
+function st(r){const exp=r.expires_at&&new Date(r.expires_at)<new Date();if(r.status==='banned')return['موقوف','bad'];if(r.status==='active')return exp?['اشتراك منتهي','bad']:['مفعل','ok'];return exp?['تجربة منتهية','bad']:['تجربة','']}
+function draw(){
+  const now=Date.now();const n=ROWS.length,act=ROWS.filter(r=>r.status==='active'&&new Date(r.expires_at)>now).length,tr=ROWS.filter(r=>r.status==='trial'&&new Date(r.expires_at)>now).length,used=ROWS.filter(r=>r.kids>0).length;
+  const list=ROWS.filter(r=>F==='all'||(F==='trial'&&r.status==='trial'&&new Date(r.expires_at)>now)||(F==='exp'&&r.status!=='banned'&&new Date(r.expires_at)<=now)||(F==='active'&&r.status==='active'&&new Date(r.expires_at)>now));
+  document.getElementById('app').innerHTML=`<div style="display:flex;align-items:center"><h2 style="flex:1">إدارة حضانتي</h2><button onclick="start()">تحديث</button><button onclick="sb.auth.signOut().then(start)">خروج</button></div>
+  <div class="stats"><div><b>${n}</b><span class="mut">حسابات</span></div><div><b>${tr}</b><span class="mut">في التجربة</span></div><div><b style="color:var(--ok)">${act}</b><span class="mut">مفعلين</span></div><div><b>${used}</b><span class="mut">زادو أطفال</span></div></div>
+  <div style="margin:10px 0">${[['all','الكل'],['trial','تجربة'],['exp','منتهي'],['active','مفعل']].map(([k,t])=>`<button onclick="F='${k}';draw()" style="${F===k?'background:var(--p);color:#fff':''}">${t}</button>`).join('')}</div>
+  ${list.map(r=>{const[s,c]=st(r);const age=Math.floor((now-new Date(r.created_at))/864e5);const src=r.src?(r.src.utm_source||'')+(r.src.utm_campaign?' / '+r.src.utm_campaign:''):'';return `<div class="card"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(r.name||'—')}</b><span class="pill ${c}">${s}</span></div>
+   <div class="mut" dir="auto">${esc(r.phone)} · ${esc(r.kids_est||'')} · أطفال مسجلين: <b>${r.kids}</b> · تسجل ${d(r.created_at)} (منذ ${age} يوم) · ينتهي ${d(r.expires_at)}${r.last_seen?' · آخر دخول '+d(r.last_seen):''}${src?' · المصدر: '+esc(src):''}${r.plan?' · '+esc(r.plan):''}</div>
+   <div style="margin-top:6px"><button onclick="setA('${r.id}','active',365,'1 an')">تفعيل عام</button><button onclick="setA('${r.id}','active',730,'2 ans')">تفعيل عامين</button><button onclick="setA('${r.id}',null,4)">+4 أيام</button><button onclick="setA('${r.id}',null,0)">إنهاء الآن</button>${r.status==='banned'?`<button onclick="setA('${r.id}','trial',null)">إلغاء الإيقاف</button>`:`<button onclick="setA('${r.id}','banned',null)">إيقاف</button>`}
+   <a class="b wa" target="_blank" href="${wa(r.phone,MSG.j1(r.name))}">رسالة J+1</a><a class="b wa" target="_blank" href="${wa(r.phone,MSG.j3(r.name))}">رسالة J+3</a><a class="b wa" target="_blank" href="${wa(r.phone,MSG.end(r.name))}">رسالة نهاية</a></div></div>`}).join('')||'<p class="mut">لا شيء</p>'}`;
+}
+async function setA(u,s,days,plan){const {data,error}=await sb.rpc('creche_admin_set',{u,st:s,days,pl:plan||null,nt:null});if(error||(data&&data.error))alert('خطأ');start()}
+start();
+</script>
+</body>
+</html>
